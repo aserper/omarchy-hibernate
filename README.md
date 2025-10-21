@@ -4,15 +4,19 @@ This script automates the complete setup of hibernation on an Omarchy installati
 
 ## Overview
 
-The script performs the following actions:
+The script sets up complete hibernation support in one run:
 
-- Creates a dedicated Btrfs subvolume at `/swap`.
-- Creates a swapfile within the subvolume, sized to match the system's total RAM.
-- Adds a corresponding low-priority swap entry to `/etc/fstab`.
-- Ensures the `resume` hook is present in the `mkinitcpio` configuration.
-- **Calculates the swap file's physical offset and configures kernel resume parameters**.
-- **Updates `/etc/default/limine` with `resume` and `resume_offset` parameters**.
-- Refreshes the initramfs and bootloader configuration using `limine-update`.
+- Creates a dedicated Btrfs subvolume at `/swap` (if it doesn't exist)
+- Creates a hibernation swapfile (`/swap/hibernation_swapfile`) sized to match your RAM
+- Adds swap entry to `/etc/fstab` and ensures `resume` hook in mkinitcpio
+- Calculates swap file offset and configures kernel resume parameters
+- Updates `/etc/default/limine` with `resume` and `resume_offset` parameters
+- Refreshes initramfs and bootloader configuration
+
+Optional Features (prompted during configuration):
+- System menu integration (adds "Hibernate" option)
+- Automatic hibernation (suspend-then-hibernate after 30 min, lid-close behavior, low battery)
+- Power button hibernation
 
 ## ⚠️ **Important: Btrfs-Only Support**
 
@@ -22,14 +26,18 @@ If you are not using Btrfs, this script will fail during the filesystem check an
 
 ## Requirements
 
-- **System:** An Omarchy installation.
-- **Filesystem:** A Btrfs root filesystem.
+**Required:**
+- **System:** An Omarchy installation
+- **Filesystem:** Btrfs root filesystem
 - **Bootloader:** Limine bootloader installed and configured:
   - `/boot/EFI/limine/limine.conf` must be present
   - `/etc/default/limine` must be present for kernel cmdline configuration
-- **Systemd:** The `systemd-hibernate-resume-generator` must be available.
-- **mkinitcpio:** The `omarchy_hooks.conf` file must be present at `/etc/mkinitcpio.conf.d/omarchy_hooks.conf`.
-- **Tools:** `btrfs-progs` (with `filesystem mkswapfile`), `filefrag`, `sed`, `numfmt`, and `limine-update` must be installed.
+- **Systemd:** The `systemd-hibernate-resume-generator` must be available
+- **mkinitcpio:** The `omarchy_hooks.conf` file must be present at `/etc/mkinitcpio.conf.d/omarchy_hooks.conf`
+- **Tools:** `btrfs-progs` (with `filesystem mkswapfile`), `filefrag`, `sed`, `numfmt`, and `limine-update`
+
+**Optional (for automatic hibernation features):**
+- `upower` - Required for battery level monitoring and low-battery hibernation
 
 ## Usage
 
@@ -44,7 +52,12 @@ If you are not using Btrfs, this script will fail during the filesystem check an
   ```
 
 - **Updating the swapfile:**
-  If you change the amount of RAM in your system, you will need to recreate the swapfile. You can do this with the `--update` flag:
+  If you change the amount of RAM in your system, simply re-run the script. It will detect the size mismatch and prompt you to recreate the swapfile:
+  ```bash
+  sudo ./hibernate.sh
+  ```
+
+  To skip the prompt and force recreation (useful for scripts):
   ```bash
   sudo ./hibernate.sh --update
   ```
@@ -58,9 +71,9 @@ If you are not using Btrfs, this script will fail during the filesystem check an
 
 ## Notes
 
-- The script will not run if `/swap` or `/swap/swapfile` already exist.
-- The script will abort if any non-zram swap is already active.
-- The script creates timestamped backups of `/etc/fstab` and the mkinitcpio hooks file before modifying them.
+- The script is **idempotent** - safe to run multiple times. If hibernation is already configured, it will verify and update the configuration as needed.
+- The script creates timestamped backups of `/etc/fstab`, mkinitcpio hooks, and Limine configuration before modifying them.
+- During the setup, you'll be prompted for optional features (menu integration, automatic hibernation, power button). You can decline any of these and run the individual scripts later if needed.
 
 ## Testing Hibernation
 
@@ -69,6 +82,8 @@ After a successful real run, test hibernation with the following command:
 ```bash
 systemctl hibernate
 ```
+
+Or open the System menu in Omarchy and select Hibernate.
 
 ## Troubleshooting
 
